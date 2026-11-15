@@ -8,14 +8,17 @@ A harness for writing elegant functional code: shine a ray through the lambda, p
 - `ts/tools/observe.mjs` — observer: TS source file -> event stream (CLI prints evidence JSON)
 - `ts/tools/read.mjs` — readings: `readPurity`, `readContract`, `readDeps` (facts, not scores)
 - `ts/tools/check.mjs` — dynamic layer: runs the function, emits runtime events (`source: dynamic`) into the same stream: exec/diverge/mutated/threw
-- `ts/fixtures/` — observed source files for tests
-- `tests/` — e2e: drives the real observer CLI on fixtures, plus self-observation
+- `csharp/LambdaRay.Observe/` — Roslyn observer for C#: methods, local functions and top-level statements -> the same event vocabulary; `this`/member bindings read as `module`, delegate params surface as unresolved:param
+- `cpp/observe.py` — tree-sitter-cpp observer: lexical home resolution only; needs `pip install tree_sitter tree_sitter_cpp`
+- `*/fixtures/` — observed source files for tests
+- `tests/` — e2e: drives the real observer CLIs on fixtures, plus self-observation
 
 ## Verify
 
 ```bash
 cd ts && npm ci
-node tests/observe.test.mjs
+node tests/observe.test.mjs     # ts: events + readings + dynamic check + self-observation
+node tests/lang.test.mjs        # cpp + csharp observers (builds the csproj; sets NUGET_PACKAGES itself)
 ```
 
 ## Rules

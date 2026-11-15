@@ -129,4 +129,4 @@ Scala 3 book, [Contextual Abstractions](https://docs.scala-lang.org/scala3/book/
 
 > The design of Scala 3 focuses on **intent** rather than **mechanism**. [...] It makes implicits easier to learn and harder to abuse.
 
-Judge an idiom by what its working design costs, not by its worst use: convict the smallest variant that carries the harm, acquit the parent, and name the scope. The register of convictions lives in [slop.md](slop.md).
+Judge an idiom by what its working design costs, not by its worst use: convict the smallest variant that carries the harm, acquit the parent, and name the scope. Convictions are named inline at the moment they are acquitted or condemned.

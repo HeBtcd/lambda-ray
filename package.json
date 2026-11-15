@@ -1,0 +1,36 @@
+{
+  "name": "lambda-ray",
+  "version": "0.1.0",
+  "description": "Zero-execution static code gate for AI agents and CI. Checks JS/TS, C++, and C# for side effects, risky control flow, and dependency issues.",
+  "type": "module",
+  "bin": {
+    "lambda-ray": "./src/js/gate.js"
+  },
+  "exports": {
+    ".": "./src/js/gate.js"
+  },
+  "files": [
+    "src/",
+    "skills/",
+    "README.md"
+  ],
+  "repository": "github:HeBtcd/lambda-ray",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node src/js/gate.js src/js/read.js"
+  },
+  "keywords": [
+    "ai-agent",
+    "static-analysis",
+    "code-gate",
+    "purity",
+    "typescript",
+    "javascript",
+    "ci"
+  ],
+  "dependencies": {
+    "typescript": "^5.9.0"
+  }
+}

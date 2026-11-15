@@ -1,0 +1,6 @@
+{
+  "name": "lambda-ray",
+  "version": "0.1.0",
+  "description": "Zero-execution static code gate for AI agents and CI. Checks .ts/.js, .cpp, and .cs for hidden side effects, risky control flow, and dependency issues.",
+  "skills": "./skills/"
+}

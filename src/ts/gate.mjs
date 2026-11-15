@@ -5,9 +5,9 @@
 //   profile.readings names which readings run; each may carry { block: [aspects] }.
 //   no profile: every reading runs, everything is advisory, exit 0.
 //   static path only: the target file is never executed.
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { resolve, relative, extname, dirname } from 'node:path';
+import { resolve, relative, extname, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { observe } from './observe.mjs';
 import { readPurity, readContract, readDeps } from './read.mjs';
@@ -17,28 +17,26 @@ const READINGS = { purity: readPurity, contract: readContract, deps: readDeps };
 const ROOT = repoRoot(fileURLToPath(new URL('.', import.meta.url)));
 
 // observers are discovered under the repo root, not addressed by layout:
-// any <dir>/observe.py is the cpp observer, any <dir>/<dir>/*.csproj is the
-// csharp one. Renaming a language dir cannot desync these.
+// an observe.py anywhere is the cpp observer, a *.csproj anywhere is the
+// csharp one. Renaming a dir cannot desync these.
+const SKIP = new Set(['.git', 'node_modules', 'bin', 'obj', '.cache', 'dist', '.vs']);
+function* walk(dir, depth = 0) {
+  if (depth > 4) return;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = resolve(dir, e.name);
+    if (e.isDirectory()) { if (!SKIP.has(e.name)) yield* walk(p, depth + 1); }
+    else yield p;
+  }
+}
+
 const cppObserver = () => {
-  for (const dir of readdirSync(ROOT, { withFileTypes: true }))
-    if (dir.isDirectory()) {
-      const script = resolve(ROOT, dir.name, 'observe.py');
-      if (existsSync(script)) return script;
-    }
-  throw new Error('no cpp observer (*/observe.py) under repo root');
+  for (const p of walk(ROOT)) if (basename(p) === 'observe.py') return p;
+  throw new Error('no cpp observer (observe.py) under repo root');
 };
 
 const csharpProject = () => {
-  for (const dir of readdirSync(ROOT, { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    const langDir = resolve(ROOT, dir.name);
-    for (const sub of readdirSync(langDir, { withFileTypes: true })) {
-      if (!sub.isDirectory()) continue;
-      const found = readdirSync(resolve(langDir, sub.name)).find((f) => f.endsWith('.csproj'));
-      if (found) return resolve(langDir, sub.name, found);
-    }
-  }
-  throw new Error('no csharp observer (*/*.csproj) under repo root');
+  for (const p of walk(ROOT)) if (p.endsWith('.csproj')) return p;
+  throw new Error('no csharp observer (*.csproj) under repo root');
 };
 
 const LANGS = new Map(Object.entries({

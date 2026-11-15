@@ -1,6 +1,5 @@
 ---
-metadata: {"opencode/autoinvoke": "false"}
-name: functional-programming
+name: lambda-ray
 disable-model-invocation: true
 description: "Functional design: model the domain in types, keep state essential, parse at the boundary, push side effects to the edges, refactor by substitution, write laws as properties, and convict idioms that hurt by design. Use when modeling a domain, untangling state and branching, deciding where side effects live, refactoring toward correctness, or judging whether an FP idiom earns its ceremony."
 ---
@@ -9,9 +8,9 @@ description: "Functional design: model the domain in types, keep state essential
 
 Seven moments, in the order the work meets them.
 
-## 1. Model: which states can exist?
+## Model: which states can exist?
 
-Scott Wlaschin, [Designing with types: Making illegal states unrepresentable](https://fsharpforfunandprofit.com/posts/designing-with-types-making-illegal-states-unrepresentable/) (the phrase is Yaron Minsky's):
+Wlaschin's demonstration, [Designing with types: Making illegal states unrepresentable](https://fsharpforfunandprofit.com/posts/designing-with-types-making-illegal-states-unrepresentable/) (the phrase is Yaron Minsky's):
 
 > If we think about the business rule carefully, we realize that there are three possibilities: [...] Once it is put like this, the solution becomes obvious – use a union type with a case for each possibility.
 
@@ -23,9 +22,9 @@ Scott Wlaschin, [Designing with types: Making illegal states unrepresentable](ht
 
 List the states the domain permits; give each a case in the type, and leave no case for the illegal ones.
 
-## 2. Untangle: which state is essential?
+## Untangle: which state is essential?
 
-Ben Moseley and Peter Marks, [Out of the Tar Pit](https://curtclifton.net/papers/MoseleyMarks06a.pdf) (2006):
+Moseley and Marks on what complexity is made of, [Out of the Tar Pit](https://curtclifton.net/papers/MoseleyMarks06a.pdf) (2006):
 
 > We believe that the major contributor to this complexity in many systems is the handling of state and the burden that this adds when trying to analyse and reason about the system.
 
@@ -44,9 +43,9 @@ Derived data is accidental state:
 
 Find every piece of mutable state the system keeps; keep what the user supplies (essential), re-derive what the system computes (accidental).
 
-## 3. Parse: which checks live at the boundary?
+## Parse: which checks live at the boundary?
 
-Alexis King, [Parse, don't validate](https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/):
+King on pushing checks to the boundary, [Parse, don't validate](https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/):
 
 > [...] a parser is just a function that consumes less-structured input and produces more-structured output.
 
@@ -68,7 +67,7 @@ King again:
 
 Find the shotgun parsing; replace checks that return nothing with parses that return refined data.
 
-## 4. Isolate: where do effects live?
+## Isolate: where do effects live?
 
 Gary Bernhardt's "Functional Core, Imperative Shell": [Boundaries](https://www.destroyallsoftware.com/talks/boundaries) (SCNA 2012), [transcript](https://gist.github.com/cabe56/4f3f4385fc857374cc1ef97b363b7d60):
 
@@ -76,7 +75,7 @@ Gary Bernhardt's "Functional Core, Imperative Shell": [Boundaries](https://www.d
 
 > the expired users class makes all the decisions and the sweeper class has all the dependencies [...] the functional core is heavy on paths heavy on decisions light on dependencies which is exactly what unit testing is good at [...] and exactly the same thing is true for the shell lots of dependencies few paths is exactly what an integration test is good at it
 
-Mark Seemann, [Functional architecture is Ports and Adapters](https://web.archive.org/web/2024/https://blog.ploeh.dk/2016/03/18/functional-architecture-is-ports-and-adapters/):
+Seemann on the type system enforcing it, [Functional architecture is Ports and Adapters](https://web.archive.org/web/2024/https://blog.ploeh.dk/2016/03/18/functional-architecture-is-ports-and-adapters/):
 
 > In Haskell programming, you should strive towards maximising the amount of pure functions you write, pushing the impure code to the edges of the system. A good Haskell program has a big core of pure functions, and a shell of `IO` code.
 
@@ -84,13 +83,13 @@ Mark Seemann, [Functional architecture is Ports and Adapters](https://web.archiv
 
 Push every effect to the edges; let the core decide and the shell do.
 
-## 5. Substitute: what makes refactoring safe?
+## Substitute: what makes refactoring safe?
 
-Paul Chiusano and Rúnar Bjarnason, [Functional Programming in Scala](https://livebook.manning.com/book/functional-programming-in-scala/chapter-1), ch. 1:
+Chiusano and Bjarnason's definition, [Functional Programming in Scala](https://livebook.manning.com/book/functional-programming-in-scala/chapter-1), ch. 1:
 
 > [...] we construct our programs using only pure functions—in other words, functions that have no side effects. [...] A function has a side effect if it does something other than simply return a result.
 
-Christopher Strachey, [Fundamental Concepts in Programming Languages](https://www.cs.cmu.edu/~crary/819-f09/Strachey67.pdf) (1967 lectures):
+Strachey's referential transparency, [Fundamental Concepts in Programming Languages](https://www.cs.cmu.edu/~crary/819-f09/Strachey67.pdf) (1967):
 
 > One of the most useful properties of expressions is that called by Quine [4] referential transparency. In essence this means that if we wish to find the value of an expression which contains a sub-expression, the only thing we need to know about the sub-expression is its value.
 
@@ -100,9 +99,9 @@ Christopher Strachey, [Fundamental Concepts in Programming Languages](https://ww
 
 Refactor by substitution: wherever a call cannot be replaced by its value, find the hidden input and pass it explicitly.
 
-## 6. Specify: which laws hold?
+## Specify: which laws hold?
 
-Koen Claessen and John Hughes, [QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf) (ICFP 2000):
+Claessen and Hughes's property DSL, [QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf) (ICFP 2000):
 
 > Functional programs are well suited to automatic testing. It is generally accepted that pure functions are much easier to test than side-effecting ones, because one need not be concerned with a state before and after execution.
 
@@ -114,11 +113,11 @@ Koen Claessen and John Hughes, [QuickCheck: A Lightweight Tool for Random Testin
 
 Write each law the function must satisfy as a property beside it; generated cases hunt the counterexample.
 
-## 7. Convict: which idioms hurt by design?
+## Convict: which idioms hurt by design?
 
 The six moments above are also the suspects: each tool has a variant that keeps the ceremony and drops the cargo, and the communities that built them keep handing down verdicts.
 
-Bodigrim, [CLC proposal 167: Add foldl' to Prelude](https://github.com/haskell/core-libraries-committee/issues/167) (approved, shipped in base-4.20):
+Bodigrim's foldl conviction, [CLC proposal 167: Add foldl' to Prelude](https://github.com/haskell/core-libraries-committee/issues/167) (approved, shipped in base-4.20):
 
 > Currently `Prelude` exports `foldl` (which is an anti-pattern most of the time, especially for lists), but does not export `foldl'`. This is silly and harmful, especially for newcomers, who easily fall into the trap and get space leaks even in the simplest programs.
 

@@ -11,7 +11,16 @@ import tree_sitter_cpp
 from tree_sitter import Language, Parser
 
 CPP = Language(tree_sitter_cpp.language())
-ROOT = Path(__file__).resolve().parent.parent
+def _repo_root(start):
+    d = start
+    while not ((d / "schema").exists() or (d / ".git").exists()):
+        if d.parent == d:
+            return start
+        d = d.parent
+    return d
+
+
+ROOT = _repo_root(Path(__file__).resolve().parent)
 FILE_SCOPE = "<module>"
 
 

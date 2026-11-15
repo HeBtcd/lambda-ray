@@ -1,13 +1,12 @@
 {
-  "name": "dog-purity-ts",
-  "private": true,
+  "name": "lambda-ray",
+  "version": "0.1.0",
   "type": "module",
+  "private": true,
   "scripts": {
-    "test": "vitest run",
-    "laws": "node tools/laws.mjs ."
+    "test": "node ../tests/observe.test.mjs"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "typescript": "^5.9.0"
   }
 }

@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lambdaray.v1",
+  "title": "lambda-ray contract: run profile and evidence",
+  "type": "object",
+  "definitions": {
+    "site": {
+      "type": "object",
+      "required": ["file", "line", "col"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string" },
+        "line": { "type": "integer" },
+        "col": { "type": "integer" }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": ["fn"],
+      "additionalProperties": false,
+      "properties": {
+        "fn": { "type": "string" },
+        "at": { "$ref": "#/definitions/site" }
+      }
+    },
+    "home": {
+      "enum": ["param", "local", "closure", "module", "import", "global", "unknown"],
+      "description": "which scope physically owns the binding: lexical resolution only, no judgment"
+    },
+    "event": {
+      "type": "object",
+      "required": ["kind", "fn", "at"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "def", "param", "read", "write", "call", "alloc",
+            "return", "throw", "branch", "loop", "suspend",
+            "import", "export", "capture", "recursion",
+            "exec", "diverge", "mutated", "threw", "hang"
+          ]
+        },
+        "source": { "enum": ["static", "dynamic"], "description": "where the event was observed: absent means static" },
+        "fn": { "type": "string", "description": "the observed function this event belongs to" },
+        "at": { "$ref": "#/definitions/site" },
+        "via": { "type": "array", "items": { "$ref": "#/definitions/frame" }, "description": "call chain from the observed root down to this event" },
+        "name": { "type": "string" },
+        "binding": { "enum": ["value", "function", "type", "module"], "description": "what the read binding physically is: code vs data is mechanical" },
+        "index": { "type": "integer" },
+        "optional": { "type": "boolean" },
+        "hasDefault": { "type": "boolean" },
+        "home": { "$ref": "#/definitions/home" },
+        "path": { "type": "array", "items": { "type": "string" }, "description": "property path under the base binding, e.g. [push] for xs.push" },
+        "target": { "type": "string", "description": "statically resolved callee name" },
+        "expression": { "type": "string", "description": "syntactic callee text" },
+        "resolved": { "type": "boolean" },
+        "reason": { "enum": ["param", "dynamic", "opaque", "external"], "description": "why a call target could not be followed" },
+        "receiverHome": { "$ref": "#/definitions/home" },
+        "shape": { "enum": ["object", "array", "function", "promise", "other"] },
+        "branchKind": { "enum": ["if", "ternary", "switch", "catch", "logical"] },
+        "loopKind": { "enum": ["for", "for-of", "for-in", "while", "do", "recursion"] },
+        "suspendKind": { "enum": ["yield", "await"] },
+        "module": { "type": "string" },
+        "names": { "type": "array", "items": { "type": "string" } },
+        "defKind": { "enum": ["function", "value", "type"] }
+      },
+      "additionalProperties": false
+    },
+    "reading": {
+      "type": "object",
+      "required": ["name", "findings"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "description": "purity | contract | deps | later readings" },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["aspect"],
+            "additionalProperties": false,
+            "properties": {
+              "aspect": { "type": "string", "description": "reading-local term, e.g. hidden-input; the interpretation lives here, not in events" },
+              "event": { "type": "integer", "description": "index into the events array" },
+              "detail": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["target", "language", "events", "readings"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "object",
+          "required": ["file", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "file": { "type": "string" },
+            "name": { "type": "string" }
+          }
+        },
+        "language": { "enum": ["ts", "csharp", "cpp"] },
+        "events": { "type": "array", "items": { "$ref": "#/definitions/event" } },
+        "readings": { "type": "array", "items": { "$ref": "#/definitions/reading" } },
+        "truncated": { "type": "boolean", "description": "true when observation stopped early; absence of evidence is not evidence" }
+      }
+    }
+  },
+  "required": ["name", "language"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "type": "string" },
+    "language": { "enum": ["ts", "csharp", "cpp"] },
+    "diagnostics": {
+      "type": "object",
+      "description": "aspect -> stable diagnostic id",
+      "additionalProperties": { "type": "string" }
+    },
+    "roots": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "annotations": { "type": "array", "items": { "type": "string" }, "description": "wrappers whose argument is observed (ts: pure(...))" },
+        "calls": { "type": "array", "items": { "type": "string" } },
+        "modules": { "type": "array", "items": { "type": "string" }, "description": "path patterns whose exports are observed" },
+        "interfaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "methods"],
+            "additionalProperties": false,
+            "properties": {
+              "type": { "type": "string" },
+              "methods": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "hidden": {
+      "type": "object",
+      "description": "interpretation: which resolved call targets or globals count as which effect category",
+      "additionalProperties": false,
+      "properties": {
+        "clock": { "type": "array", "items": { "type": "string" } },
+        "random": { "type": "array", "items": { "type": "string" } },
+        "io": { "type": "array", "items": { "type": "string" } },
+        "global": { "type": "array", "items": { "type": "string" } },
+        "thread": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "constants": { "type": "array", "items": { "type": "string" }, "description": "nonlocal bindings that count as data, not hidden input" },
+        "handles": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "readings": {
+      "type": "object",
+      "description": "which readings run and their policy",
+      "additionalProperties": false,
+      "properties": {
+        "purity": { "type": "object", "additionalProperties": true },
+        "contract": { "type": "object", "additionalProperties": true },
+        "deps": { "type": "object", "additionalProperties": true }
+      }
+    }
+  }
+}

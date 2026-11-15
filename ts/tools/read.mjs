@@ -2,8 +2,13 @@
 // happened; readings decide what it means. Same events, different questions.
 
 const MUTATING_METHODS = new Set([
+  // js/ts containers
   'push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse',
   'fill', 'copyWithin', 'set', 'add', 'delete', 'clear',
+  // cross-language: csharp collections, cpp containers, generic mutators
+  'Add', 'AddRange', 'Insert', 'Remove', 'RemoveAt', 'RemoveAll', 'Clear', 'Sort',
+  'push_back', 'push_front', 'pop_back', 'pop_front', 'emplace_back', 'emplace_front',
+  'insert', 'erase', 'append', 'extend', 'put',
 ]);
 
 const NONLOCAL = new Set(['closure', 'module', 'global', 'import', 'unknown']);
@@ -15,6 +20,7 @@ function matchesList(target, list) {
 export function readPurity(events, profile = {}) {
   const hidden = profile.hidden ?? {};
   const constants = new Set(profile.data?.constants ?? []);
+  const mutating = new Set([...MUTATING_METHODS, ...(profile.data?.mutators ?? [])]);
   const findings = [];
 
   events.forEach((e, i) => {
@@ -33,6 +39,9 @@ export function readPurity(events, profile = {}) {
     }
     if (e.kind === 'call' && e.resolved === false) {
       findings.push({ aspect: 'unresolved-call', event: i, detail: e.reason });
+      const method = e.path?.at(-1);
+      if (e.receiverHome && e.receiverHome !== 'local' && mutating.has(method))
+        findings.push({ aspect: 'escaping-write', event: i, detail: 'unresolved callee' });
       return;
     }
     if (e.kind === 'call' && e.resolved) {
@@ -42,7 +51,7 @@ export function readPurity(events, profile = {}) {
         return;
       }
       const method = e.path?.at(-1);
-      if (e.receiverHome && e.receiverHome !== 'local' && MUTATING_METHODS.has(method))
+      if (e.receiverHome && e.receiverHome !== 'local' && mutating.has(method))
         findings.push({ aspect: 'escaping-write', event: i });
     }
     if (e.kind === 'diverge')

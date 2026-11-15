@@ -1,0 +1,8 @@
+{
+  "name": "example",
+  "readings": {
+    "purity": { "block": ["hidden-input", "escaping-write", "effect-call", "nondeterminism"] },
+    "contract": { "block": ["runtime-failure"] },
+    "deps": { "block": ["cycle"] }
+  }
+}

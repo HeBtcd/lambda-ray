@@ -6,7 +6,12 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 var fileArg = Path.GetFullPath(args[0]);
-var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+var root = Path.GetDirectoryName(fileArg)!;
+for (var dir = root; dir is not null; dir = Path.GetDirectoryName(dir))
+{
+    if (Directory.Exists(Path.Combine(dir, "schema")) || Directory.Exists(Path.Combine(dir, ".git")))
+    { root = dir; break; }
+}
 var text = await File.ReadAllTextAsync(fileArg);
 var tree = CSharpSyntaxTree.ParseText(text, path: fileArg);
 var refs = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "")

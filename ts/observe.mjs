@@ -1,12 +1,13 @@
 import { createRequire } from 'node:module';
 import { resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { repoRoot } from './repo-root.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
-const ROOT = resolve(HERE, '..', '..');
+const ROOT = repoRoot(HERE);
 const posix = (p) => p.split(sep).join('/');
 
 // ---------------------------------------------------------------- scope/home

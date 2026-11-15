@@ -24,8 +24,7 @@
       }
     },
     "home": {
-      "enum": ["param", "local", "closure", "module", "import", "global", "unknown"],
-      "description": "which scope physically owns the binding: lexical resolution only, no judgment"
+      "enum": ["param", "local", "closure", "module", "import", "global", "unknown"]
     },
     "event": {
       "type": "object",
@@ -39,21 +38,21 @@
             "exec", "diverge", "mutated", "threw", "hang"
           ]
         },
-        "source": { "enum": ["static", "dynamic"], "description": "where the event was observed: absent means static" },
-        "fn": { "type": "string", "description": "the observed function this event belongs to" },
+        "source": { "enum": ["static", "dynamic"] },
+        "fn": { "type": "string" },
         "at": { "$ref": "#/definitions/site" },
-        "via": { "type": "array", "items": { "$ref": "#/definitions/frame" }, "description": "call chain from the observed root down to this event" },
+        "via": { "type": "array", "items": { "$ref": "#/definitions/frame" } },
         "name": { "type": "string" },
-        "binding": { "enum": ["value", "function", "type", "module"], "description": "what the read binding physically is: code vs data is mechanical" },
+        "binding": { "enum": ["value", "function", "type", "module"] },
         "index": { "type": "integer" },
         "optional": { "type": "boolean" },
         "hasDefault": { "type": "boolean" },
         "home": { "$ref": "#/definitions/home" },
-        "path": { "type": "array", "items": { "type": "string" }, "description": "property path under the base binding, e.g. [push] for xs.push" },
-        "target": { "type": "string", "description": "statically resolved callee name" },
-        "expression": { "type": "string", "description": "syntactic callee text" },
+        "path": { "type": "array", "items": { "type": "string" } },
+        "target": { "type": "string" },
+        "expression": { "type": "string" },
         "resolved": { "type": "boolean" },
-        "reason": { "enum": ["param", "dynamic", "opaque", "external"], "description": "why a call target could not be followed" },
+        "reason": { "enum": ["param", "dynamic", "opaque", "external"] },
         "receiverHome": { "$ref": "#/definitions/home" },
         "shape": { "enum": ["object", "array", "function", "promise", "other"] },
         "branchKind": { "enum": ["if", "ternary", "switch", "catch", "logical"] },
@@ -61,7 +60,8 @@
         "suspendKind": { "enum": ["yield", "await"] },
         "module": { "type": "string" },
         "names": { "type": "array", "items": { "type": "string" } },
-        "defKind": { "enum": ["function", "value", "type"] }
+        "defKind": { "enum": ["function", "value", "type"] },
+        "detail": { "type": "string" }
       },
       "additionalProperties": false
     },
@@ -70,7 +70,7 @@
       "required": ["name", "findings"],
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string", "description": "purity | contract | deps | later readings" },
+        "name": { "type": "string" },
         "findings": {
           "type": "array",
           "items": {
@@ -78,8 +78,8 @@
             "required": ["aspect"],
             "additionalProperties": false,
             "properties": {
-              "aspect": { "type": "string", "description": "reading-local term, e.g. hidden-input; the interpretation lives here, not in events" },
-              "event": { "type": "integer", "description": "index into the events array" },
+              "aspect": { "type": "string" },
+              "event": { "type": "integer" },
               "detail": { "type": "string" }
             }
           }
@@ -103,7 +103,7 @@
         "language": { "enum": ["ts", "csharp", "cpp"] },
         "events": { "type": "array", "items": { "$ref": "#/definitions/event" } },
         "readings": { "type": "array", "items": { "$ref": "#/definitions/reading" } },
-        "truncated": { "type": "boolean", "description": "true when observation stopped early; absence of evidence is not evidence" }
+        "truncated": { "type": "boolean" }
       }
     }
   },
@@ -114,16 +114,15 @@
     "language": { "enum": ["ts", "csharp", "cpp"] },
     "diagnostics": {
       "type": "object",
-      "description": "aspect -> stable diagnostic id",
       "additionalProperties": { "type": "string" }
     },
     "roots": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "annotations": { "type": "array", "items": { "type": "string" }, "description": "wrappers whose argument is observed (ts: pure(...))" },
+        "annotations": { "type": "array", "items": { "type": "string" } },
         "calls": { "type": "array", "items": { "type": "string" } },
-        "modules": { "type": "array", "items": { "type": "string" }, "description": "path patterns whose exports are observed" },
+        "modules": { "type": "array", "items": { "type": "string" } },
         "interfaces": {
           "type": "array",
           "items": {
@@ -140,7 +139,6 @@
     },
     "hidden": {
       "type": "object",
-      "description": "interpretation: which resolved call targets or globals count as which effect category",
       "additionalProperties": false,
       "properties": {
         "clock": { "type": "array", "items": { "type": "string" } },
@@ -154,13 +152,13 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "constants": { "type": "array", "items": { "type": "string" }, "description": "nonlocal bindings that count as data, not hidden input" },
-        "handles": { "type": "array", "items": { "type": "string" } }
+        "constants": { "type": "array", "items": { "type": "string" } },
+        "handles": { "type": "array", "items": { "type": "string" } },
+        "mutators": { "type": "array", "items": { "type": "string" } }
       }
     },
     "readings": {
       "type": "object",
-      "description": "which readings run and their policy",
       "additionalProperties": false,
       "properties": {
         "purity": { "type": "object", "additionalProperties": true },

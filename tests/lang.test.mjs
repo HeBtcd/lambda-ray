@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import assert from 'node:assert';
+import { validateEvents } from './validate-schema.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 
@@ -77,5 +78,14 @@ must(!se.some((e) => e.name === 'var'), 'csharp: var must not be a read');
 const self = run('dotnet', ['run', '--no-build', '--project', csProj, '--',
   'csharp/LambdaRay.Observe/Program.cs'], { cwd: ROOT });
 must(self.events.length > 100, 'csharp self-observation produced too little');
+
+// the contract is enforced, not described: every emitted event validates
+// against lambdaray.v1.schema.json
+const schemaErrors = [
+  ...validateEvents(ce).map((e) => `cpp: ${e}`),
+  ...validateEvents(se).map((e) => `csharp: ${e}`),
+  ...validateEvents(self.events).map((e) => `csharp-self: ${e}`),
+];
+must(schemaErrors.length === 0, `schema violations:\n${schemaErrors.slice(0, 20).join('\n')}`);
 
 console.log(`ok - cpp ${ce.length} events, csharp ${se.length} events, csharp self ${self.events.length}`);

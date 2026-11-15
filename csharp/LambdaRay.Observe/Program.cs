@@ -352,14 +352,15 @@ void CallEvent(InvocationExpressionSyntax inv, Action<Dictionary<string, object?
         var target = ms is not null
             ? $"{ms.ContainingType?.Name ?? recv.ToString()}.{ms.Name}"
             : $"{recv}.{ma.Name.Identifier.Text}";
-        ev(new()
+        var call = new Dictionary<string, object?>
         {
             ["kind"] = "call", ["expression"] = expr.ToString(),
             ["resolved"] = ms is not null, ["target"] = target,
-            ["reason"] = ms is null ? "opaque" : null,
             ["receiverHome"] = recvHome,
             ["path"] = new[] { ma.Name.Identifier.Text },
-        });
+        };
+        if (ms is null) call["reason"] = "opaque";
+        ev(call);
         return;
     }
     ev(new()

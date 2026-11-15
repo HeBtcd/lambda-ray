@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
 import { readPurity, readContract, readDeps } from '../ts/tools/read.mjs';
 import { check } from '../ts/tools/check.mjs';
+import { validateEvents } from './validate-schema.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURE = resolve(HERE, '../ts/fixtures/sample.ts');
@@ -83,5 +84,14 @@ assert.ok(has('partial', 'runtime-failure'), 'partial: throw on -1 must surface'
 const deps = readDeps(events);
 assert.ok(deps.graph.nodes.length > 0, 'deps: no nodes');
 assert.ok(deps.findings.some((f) => f.aspect === 'fan-in'), 'deps: no fan-in facts');
+
+// the contract is enforced, not described: every emitted event — static,
+// dynamic, self-observed — validates against lambdaray.v1.schema.json
+const schemaErrors = [
+  ...validateEvents(events).map((e) => `ts: ${e}`),
+  ...validateEvents(dyn).map((e) => `ts-dyn: ${e}`),
+  ...validateEvents(self.events).map((e) => `ts-self: ${e}`),
+];
+assert.equal(schemaErrors.length, 0, `schema violations:\n${schemaErrors.slice(0, 20).join('\n')}`);
 
 console.log(`ok - ${events.length} events, ${reading.findings.length} findings, self ${self.events.length}, dynamic ${dyn.length} events`);

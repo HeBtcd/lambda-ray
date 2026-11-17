@@ -1,4 +1,3 @@
-// lambda-ray csharp observer: C# source -> event stream (Roslyn).
 using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;

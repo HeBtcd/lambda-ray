@@ -1,4 +1,4 @@
-"""lambda-ray cpp observer: C++ source -> event stream (tree-sitter)."""
+
 import json
 import sys
 from pathlib import Path

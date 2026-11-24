@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,7 @@ const LANGS = {
   '.ts': 'ts', '.tsx': 'ts', '.mts': 'ts', '.cts': 'ts',
   '.js': 'ts', '.mjs': 'ts', '.cjs': 'ts', '.jsx': 'ts',
   '.cs': 'csharp',
+  '.rs': 'rust',
   '.cpp': 'cpp', '.cc': 'cpp', '.cxx': 'cpp', '.hpp': 'cpp', '.hh': 'cpp', '.h': 'cpp', '.hxx': 'cpp',
 };
 
@@ -38,6 +39,35 @@ function ensureCsharpDll() {
   return { dll: releaseDll, env };
 }
 
+function newestRsMtime(dir) {
+  let maxMtime = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = resolve(dir, entry.name);
+    if (entry.isDirectory()) {
+      maxMtime = Math.max(maxMtime, newestRsMtime(full));
+    } else if (entry.isFile() && entry.name.endsWith('.rs')) {
+      maxMtime = Math.max(maxMtime, statSync(full).mtimeMs);
+    }
+  }
+  return maxMtime;
+}
+
+function ensureRustBin() {
+  const rustDir = resolve(ROOT, 'src/rust');
+  const cargoToml = resolve(rustDir, 'Cargo.toml');
+  const srcDir = resolve(rustDir, 'src');
+  const binName = process.platform === 'win32' ? 'lambda-ray-observe.exe' : 'lambda-ray-observe';
+  const releaseBin = resolve(rustDir, 'target/release', binName);
+
+  const srcMtime = Math.max(statSync(cargoToml).mtimeMs, newestRsMtime(srcDir));
+  const stale = !existsSync(releaseBin) || statSync(releaseBin).mtimeMs < srcMtime;
+
+  if (stale) {
+    runSubprocess('cargo', ['build', '--release', '--manifest-path', cargoToml, '--quiet']);
+  }
+  return releaseBin;
+}
+
 function normalizeFilePath(targetFile, root) {
   const abs = resolve(targetFile);
   const rel = relative(resolve(root), abs);
@@ -60,6 +90,10 @@ export function ray(file, root = process.cwd()) {
   } else if (language === 'csharp') {
     const { dll, env } = ensureCsharpDll();
     const out = runSubprocess('dotnet', [dll, abs], env);
+    result = JSON.parse(out);
+  } else if (language === 'rust') {
+    const bin = ensureRustBin();
+    const out = runSubprocess(bin, [abs]);
     result = JSON.parse(out);
   }
 
@@ -132,7 +166,8 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
 languages:
   ts/js   .ts .tsx .mts .cts .js .mjs .cjs .jsx
   cpp     .cpp .cc .cxx .hpp .hh .h .hxx
-  csharp  .cs`);
+  csharp  .cs
+  rust    .rs`);
     process.exit(0);
   }
   const [file] = args.filter((a) => !a.startsWith('-'));

@@ -60,6 +60,7 @@ describe('CLI flags, error handling, and exit codes', () => {
       '  ts/js   .ts .tsx .mts .cts .js .mjs .cjs .jsx',
       '  cpp     .cpp .cc .cxx .hpp .hh .h .hxx',
       '  csharp  .cs',
+      '  rust    .rs',
       '',
     ].join('\n');
 

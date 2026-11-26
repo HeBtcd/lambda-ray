@@ -1,12 +1,12 @@
 ---
 name: lambda-ray
 disable-model-invocation: true
-description: "Functional design: model the domain in types, keep state essential, parse at the boundary, push side effects to the edges, refactor by substitution, write laws as properties, and convict idioms that hurt by design. Use when modeling a domain, untangling state and branching, deciding where side effects live, refactoring toward correctness, or judging whether an FP idiom earns its ceremony."
+description: "Functional design: model the domain in types, keep state essential, parse at the boundary, push side effects to the edges, keep design matrices lower-triangular, refactor by substitution, write laws as properties, and convict idioms that hurt by design. Use when modeling a domain, untangling state and branching, deciding where side effects live, checking coupling/DAG boundaries, refactoring toward correctness, or judging whether an FP idiom earns its ceremony."
 ---
 
 # Functional Programming
 
-Seven moments, in the order the work meets them.
+Eight moments, in the order the work meets them.
 
 ## Model: which states can exist?
 
@@ -83,6 +83,15 @@ Seemann on the type system enforcing it, [Functional architecture is Ports and A
 
 Push every effect to the edges; let the core decide and the shell do.
 
+## Decouple: is the design matrix lower-triangular?
+
+Nam Pyo Suh, *The Principles of Design* (MIT, 1990), Independence Axiom (`{FR} = [A]{DP}`) and Information Axiom:
+
+- Map independent functional requirements (**FR**) to design modules (**DP**). The design matrix `[A]` is healthy only when row/column permutation yields a **diagonal** (uncoupled) or **lower-triangular** (decoupled, acyclic DAG) matrix; any irremovable upper-triangular `X` marks a mutual lock-in cycle.
+- **No FR-granularity gaming**: FRs must name genuinely independent user or protocol invariants — never lump an app into one coarse FR to fake a diagonal, nor split one indivisible invariant into fake FRs.
+- **Information Axiom (entropy bound)**: minimize information content alongside independence. Never eliminate an `X` by adding pass-through wrappers, factories, or indirection layers that raise entropy; decouple by extracting shared zero-dependency value models and deleting reverse edges.
+- **Keep coupled invariants in a minimal Essential Core**: transactional or physical invariants (solvers, journal locks) belong inside one tight core whose outward boundary remains strictly lower-triangular.
+
 ## Substitute: what makes refactoring safe?
 
 Chiusano and Bjarnason's definition, [Functional Programming in Scala](https://livebook.manning.com/book/functional-programming-in-scala/chapter-1), ch. 1:
@@ -115,7 +124,7 @@ Write each law the function must satisfy as a property beside it; generated case
 
 ## Convict: which idioms hurt by design?
 
-The six moments above are also the suspects: each tool has a variant that keeps the ceremony and drops the cargo, and the communities that built them keep handing down verdicts.
+The seven moments above are also the suspects: each tool has a variant that keeps the ceremony and drops the cargo, and the communities that built them keep handing down verdicts.
 
 Bodigrim's foldl conviction, [CLC proposal 167: Add foldl' to Prelude](https://github.com/haskell/core-libraries-committee/issues/167) (approved, shipped in base-4.20):
 

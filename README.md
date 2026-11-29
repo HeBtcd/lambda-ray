@@ -49,9 +49,48 @@ Extends `strict-sim` with strict per-language **AST syntax allowlists** and **ex
 - Any AST `syntaxKind` outside the language's minimal pure-value allowlist fails with `file:line:col [disallowed-syntax] ...` (catching novel bypass syntax such as TS `Proxy`/`function*`/`with`/`class`/`any`, C# `delegate`/`goto`/`event`/`record class`, C++ `goto`/`reinterpret_cast`/`thread_local`, Rust `unsafe`/`static mut`/`macro_rules!`/`dyn Trait`).
 - Any `external` call outside `allowedExternalCalls` (deterministic math, value conversions, and pure collection/string primitives) fails with `file:line:col [disallowed-external-call] ...`.
 
+### `pure-fp-cs`
+
+```bash
+lambda-ray --gate pure-fp-cs path/to/PureDomain.cs [Shell.cs...]
+```
+
+Enforces a closed, domain-Turing-complete **pure functional C# subset** via Roslyn `SemanticModel` / `IOperation` analysis paired with an in-memory **IL + metadata audit** (`System.Reflection.Metadata`) — with zero `.csproj` / assembly split constraints:
+- **Purity + Library Taming**: allows only Pure Domain calls and an explicit Taming allowlist of deterministic pure BCL members (`System.Math`, `Immutable*`, `System.String`, `LambdaRay.PureFp.*`). Rejects impure BCL calls, mutable statics, static ctors, and unverified `Func<,>` arguments passed from Shell into Pure Domain HOFs.
+- **Recursive Deep Immutability**: accepts primitives, `enum`, `readonly (record) struct`, `sealed record`, closed `abstract record`, `ImmutableArray<T>` / `ImmutableDictionary<K,V>` / `ImmutableHashSet<T>` / `ImmutableList<T>`, and pure `Func<...>`. Rejects `T[]`, `IEnumerable<T>`, `IReadOnlyList<T>`, `List<T>`, `Dictionary<K,V>`, `Span<T>`, `ReadOnlySpan<T>`, `ValueTuple`, `ref`/`out`, and shallow mutable fields/properties.
+- **Strict Expression Orientation + Stack-Safe Turing Completeness**: forbids loops (`for`/`while`/`do`/`foreach`), `void`, `Action<>`, local variable reassignment, discarded expression statements, `goto`, `lock`, `try`/`catch`, `async`/`await`, and `yield`. Auto-injects the `LambdaRay.PureFp` prelude ([PureFp.cs](src/csharp/PureFp/PureFp.cs)) providing stack-safe `Pure.Loop` / `Pure.Unfold` / `Map` / `Filter` / `Fold` and closed Sum Types (`Option<T>`, `Step<TState, TResult>`, `UnfoldStep<TState, TItem>`).
+- **ADTs & Closed Sum Types**: permits `abstract record` with explicit `private` constructor + `sealed record` variants and enforces exhaustive `switch` expressions (`CS8509` treated as violation), rejecting open OOP classes, interfaces, and virtual/override dispatch.
+- **Mixed Mode without Assembly Splits**: annotate pure types/methods with `[PureDomain]` (or set `pureNamespaces` in `policy.json`) to coexist with imperative Shell code in the same project/file while checking cross-boundary `Func<,>` arguments at Shell → Pure call sites.
+
+### `pure-fp-ts`
+
+```bash
+lambda-ray --gate pure-fp-ts path/to/types.ts path/to/rules.ts [Shell.ts...]
+```
+
+Enforces a closed pure functional TypeScript/JavaScript subset using the TypeScript compiler's real `TypeChecker` across all input files. It forbids impure ambient APIs, mutable bindings/containers/arrays, loops, `void` functions, reassignment, discarded expressions, classes/open polymorphism, non-exhaustive discriminated-union switches, suppression comments, and unsafe type erosion. The trusted prelude [prelude.ts](src/js/pure-fp/prelude.ts) provides `Pure.loop` / `Pure.unfold` and immutable collection combinators. Mixed projects can mark pure items with `/** @pureDomain */` or configure `purePaths`; Shell → Pure higher-order arguments are checked and escape hatches report `impure-delegate-arg`.
+
+### `pure-fp-rs`
+
+```bash
+lambda-ray --gate pure-fp-rs path/to/types.rs path/to/rules.rs [shell.rs...]
+```
+
+Enforces a closed pure functional Rust subset with multi-file `syn` analysis plus a real `rustc` crate harness for type, borrow, and exhaustive-`match` validation. It forbids impure std paths/macros, `mut`/`&mut`/interior mutability/mutable statics, loops, unit-returning pure functions, discarded expressions, `async`/`unsafe`/`extern`, `dyn Trait` open polymorphism, and mutable containers. The trusted prelude [prelude.rs](src/rust/pure_fp/prelude.rs) provides `pure_loop` / `pure_unfold` and immutable `Vector` combinators while Rust's native `enum`/`match` supplies closed ADTs. Mixed crates can mark items with `#[doc = "lambda-ray:pure-domain"]`, or configure `pureModules`/`purePaths`; Shell → Pure callbacks are checked and report `impure-delegate-arg`.
+
+### `pure-fp-cpp`
+
+```bash
+lambda-ray --gate pure-fp-cpp path/to/types.hpp path/to/rules.cpp [shell.cpp...]
+```
+
+Enforces a closed pure functional C++20 subset using libclang semantic cursors/types (`libclang==18.1.1`, installed from `src/cpp/requirements.txt`). It forbids impure system imports/calls, mutable globals, mutable fields/containers, raw pointers, non-const references, loops, `void` pure functions, assignment/increment, discarded expressions, classes/inheritance/virtual dispatch, and non-exhaustive closed-enum switches. The trusted header-only prelude [pure_fp.hpp](src/cpp/pure_fp/pure_fp.hpp) is dependency-free and provides deep-copy `purefp::Box`, `pure_loop` / `pure_unfold`, immutable `Vector`, and collection combinators. Mixed files can use `// lambda-ray:pure-domain` immediately before a pure declaration, or configure `pureNamespaces`/`purePaths`; Shell → Pure callbacks are checked and report `impure-delegate-arg`.
+
+C++ semantics that libclang cannot resolve (including unavailable or incompatible host standard-library headers, user-defined templates/macros/operator overloads outside the closed subset) fail closed as compile or subset violations rather than being treated as verified pure code.
+
 ## Custom `policy.json` Format
 
-A custom JSON policy can stand alone or extend a built-in profile with `"extends": "strict-sim"` or `"extends": "strict-sim-allowlist"`:
+A custom JSON policy can stand alone or extend a built-in profile such as `"extends": "strict-sim-allowlist"`, `"extends": "pure-fp-ts"`, `"extends": "pure-fp-rs"`, or `"extends": "pure-fp-cpp"`:
 
 ```json
 {
@@ -70,12 +109,12 @@ A custom JSON policy can stand alone or extend a built-in profile with `"extends
 
 Available policy keys:
 - Booleans: `noClasses`, `noInheritance`, `noPolymorphism`, `noReflection`, `noUnsafe`, `noEval`, `noDynamicBlackboards`, `noDynamicCalls`, `noGlobalWrites`, `noModuleWrites`, `noClosureWrites`, `noSuspends`, `noImpureCalls`, `noComments`, `noThrows`, `noCatches`, `noLoops`.
-- Arrays / per-language maps: `forbiddenImports` (replaces base list when extending), `extraForbiddenImports` (appends to base `forbiddenImports`), `syntaxAllowlist` (`{ ts, csharp, cpp, rust }` or array), `allowedExternalCalls` (`{ ts, csharp, cpp, rust }` or array, supports exact strings or `/regex/`).
+- Arrays / per-language maps: `forbiddenImports` (replaces base list when extending), `extraForbiddenImports` (appends to base `forbiddenImports`), `syntaxAllowlist` (`{ ts, csharp, cpp, rust }` or array), `allowedExternalCalls` (`{ ts, csharp, cpp, rust }` or array, supports exact strings or `/regex/`), `extraAllowedCalls` (pure-FP positive Library Taming extensions), `purePaths`, `pureNamespaces`, and `pureModules` (language-specific mixed-mode pure-domain scopes).
 - Numbers: `maxFunctionLines`, `maxBranches`, `maxNesting`, `maxFunctionsPerFile`.
 
 ## Runtimes
 
 - **TS/JS**: Node.js `>=18` (TypeScript compiler API)
 - **C#**: .NET SDK (`LambdaRay.Observe`, Roslyn)
-- **C++**: Python 3 + `pip install -r src/cpp/requirements.txt` (`tree-sitter-cpp`)
-- **Rust**: Cargo (`src/rust`, observer mode)
+- **C++**: Python 3 + `pip install -r src/cpp/requirements.txt` (`tree-sitter-cpp` for observe mode; pinned binary `libclang` for `pure-fp-cpp`)
+- **Rust**: Cargo/rustc (`src/rust`, observer mode and `pure-fp-rs` compile audit)

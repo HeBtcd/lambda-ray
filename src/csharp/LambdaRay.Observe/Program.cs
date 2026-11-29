@@ -5,6 +5,11 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
+if (args.Length > 0 && args[0] == "--pure-fp")
+{
+    return LambdaRay.Observe.PureFpVerifier.RunCli(args[1..]);
+}
+
 var fileArg = Path.GetFullPath(args[0]);
 var fileStr = fileArg.Replace('\\', '/');
 var sourceText = await File.ReadAllTextAsync(fileArg);
@@ -939,6 +944,7 @@ var jsonOptions = new JsonSerializerOptions
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
 };
 Console.WriteLine(JsonSerializer.Serialize(new RayOutput(fileStr, "csharp", fnBuckets, declarationsList, commentsInfo, importsList, hazardsList, syntaxKindsList), jsonOptions));
+return 0;
 
 sealed record RayOutput(
     string File,

@@ -536,6 +536,52 @@ export const PROFILES = {
     syntaxAllowlist: SYNTAX_ALLOWLISTS,
     allowedExternalCalls: EXTERNAL_CALL_ALLOWLISTS,
   },
+  'pure-fp-cs': {
+    engine: 'csharp-pure-fp',
+    noComments: false,
+    noThrows: false,
+    maxFunctionLines: 120,
+    maxBranches: 24,
+    maxNesting: 6,
+    maxFunctionsPerFile: 32,
+    extraAllowedCalls: [],
+    pureNamespaces: [],
+  },
+  'pure-fp-ts': {
+    engine: 'ts-pure-fp',
+    noComments: false,
+    noThrows: false,
+    maxFunctionLines: 120,
+    maxBranches: 24,
+    maxNesting: 6,
+    maxFunctionsPerFile: 32,
+    extraAllowedCalls: [],
+    purePaths: [],
+  },
+  'pure-fp-rs': {
+    engine: 'rust-pure-fp',
+    noComments: false,
+    noThrows: false,
+    maxFunctionLines: 120,
+    maxBranches: 24,
+    maxNesting: 6,
+    maxFunctionsPerFile: 32,
+    extraAllowedCalls: [],
+    pureModules: [],
+    purePaths: [],
+  },
+  'pure-fp-cpp': {
+    engine: 'cpp-pure-fp',
+    noComments: false,
+    noThrows: false,
+    maxFunctionLines: 120,
+    maxBranches: 24,
+    maxNesting: 6,
+    maxFunctionsPerFile: 32,
+    extraAllowedCalls: [],
+    pureNamespaces: [],
+    purePaths: [],
+  },
 };
 
 const IMPURE_CALL_PATTERNS = [
@@ -635,6 +681,18 @@ export function loadPolicy(spec, cwd = process.cwd()) {
   const merged = { ...base, ...raw };
   if (Array.isArray(base.forbiddenImports) && Array.isArray(raw.extraForbiddenImports)) {
     merged.forbiddenImports = [...base.forbiddenImports, ...raw.extraForbiddenImports];
+  }
+  if (Array.isArray(base.extraAllowedCalls) && Array.isArray(raw.extraAllowedCalls)) {
+    merged.extraAllowedCalls = [...base.extraAllowedCalls, ...raw.extraAllowedCalls];
+  }
+  if (Array.isArray(base.pureNamespaces) && Array.isArray(raw.pureNamespaces)) {
+    merged.pureNamespaces = [...base.pureNamespaces, ...raw.pureNamespaces];
+  }
+  if (Array.isArray(base.purePaths) && Array.isArray(raw.purePaths)) {
+    merged.purePaths = [...base.purePaths, ...raw.purePaths];
+  }
+  if (Array.isArray(base.pureModules) && Array.isArray(raw.pureModules)) {
+    merged.pureModules = [...base.pureModules, ...raw.pureModules];
   }
   return { name: spec, policy: merged };
 }

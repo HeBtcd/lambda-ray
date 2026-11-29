@@ -1,3 +1,5 @@
+mod pure_fp;
+
 use proc_macro2::{LineColumn, Span, TokenStream, TokenTree};
 use quote::ToTokens;
 use serde::Serialize;
@@ -2852,7 +2854,11 @@ fn observe(path: PathBuf) -> Result<RayOutput, String> {
 }
 
 fn main() {
-    let Some(arg) = env::args_os().nth(1) else {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "--pure-fp") {
+        process::exit(pure_fp::run_cli(&args[1..]));
+    }
+    let Some(arg) = args.first() else {
         eprintln!("usage: lambda-ray-observe <file.rs>");
         process::exit(2);
     };

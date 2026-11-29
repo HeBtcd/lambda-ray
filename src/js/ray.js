@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { observe as observeTs } from './observe.js';
 import { evaluateGate, formatGateViolations, loadPolicy } from './gate.js';
+import { verifyTsPureFp, TS_PURE_FP_EXTENSIONS } from './pure-fp-ts.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -24,20 +26,37 @@ function runSubprocess(cmd, args, env = process.env) {
   return r.stdout;
 }
 
+function newestCsMtime(dir) {
+  let maxMtime = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'bin' || entry.name === 'obj') continue;
+    const full = resolve(dir, entry.name);
+    if (entry.isDirectory()) {
+      maxMtime = Math.max(maxMtime, newestCsMtime(full));
+    } else if (entry.isFile() && (entry.name.endsWith('.cs') || entry.name.endsWith('.csproj'))) {
+      maxMtime = Math.max(maxMtime, statSync(full).mtimeMs);
+    }
+  }
+  return maxMtime;
+}
+
 function ensureCsharpDll() {
   const projDir = resolve(ROOT, 'src/csharp/LambdaRay.Observe');
   const csproj = resolve(projDir, 'LambdaRay.Observe.csproj');
-  const programCs = resolve(projDir, 'Program.cs');
+  const preludeCs = resolve(ROOT, 'src/csharp/PureFp/PureFp.cs');
   const releaseDll = resolve(projDir, 'bin/Release/net10.0/LambdaRay.Observe.dll');
   const env = { ...process.env, NUGET_PACKAGES: resolve(ROOT, 'src/.cache/nuget') };
 
-  const stale = !existsSync(releaseDll) ||
-    statSync(releaseDll).mtimeMs < Math.max(statSync(csproj).mtimeMs, statSync(programCs).mtimeMs);
+  let srcMtime = newestCsMtime(projDir);
+  if (existsSync(preludeCs)) {
+    srcMtime = Math.max(srcMtime, statSync(preludeCs).mtimeMs);
+  }
+  const stale = !existsSync(releaseDll) || statSync(releaseDll).mtimeMs < srcMtime;
 
   if (stale) {
     runSubprocess('dotnet', ['build', csproj, '-c', 'Release', '--nologo', '-v', 'q'], env);
   }
-  return { dll: releaseDll, env };
+  return { dll: releaseDll, env, preludeCs };
 }
 
 function newestRsMtime(dir) {
@@ -171,6 +190,18 @@ export function gate(files, policySpec, root = process.cwd()) {
   if (fileList.length === 0) {
     throw new Error('gate requires at least one file');
   }
+  if (policy.engine === 'csharp-pure-fp') {
+    return gateCsharpPureFp(fileList, name, policy, root);
+  }
+  if (policy.engine === 'ts-pure-fp') {
+    return gateTsPureFp(fileList, name, policy, root);
+  }
+  if (policy.engine === 'rust-pure-fp') {
+    return gateRustPureFp(fileList, name, policy, root);
+  }
+  if (policy.engine === 'cpp-pure-fp') {
+    return gateCppPureFp(fileList, name, policy, root);
+  }
   const normalizedFiles = [];
   const violations = [];
   for (const f of fileList) {
@@ -184,6 +215,185 @@ export function gate(files, policySpec, root = process.cwd()) {
     files: normalizedFiles,
     violations,
   };
+}
+
+function gateTsPureFp(fileList, profileName, policy, root) {
+  const absFiles = [];
+  const normalizedFiles = [];
+  for (const f of fileList) {
+    const abs = resolve(f);
+    if (!existsSync(abs)) throw new Error(`file not found: ${f}`);
+    const ext = extname(abs).toLowerCase();
+    if (!TS_PURE_FP_EXTENSIONS.has(ext)) {
+      throw new Error(`pure-fp-ts gate only supports TypeScript/JavaScript files, got: ${f}`);
+    }
+    absFiles.push(abs);
+    normalizedFiles.push(normalizeFilePath(abs, root));
+  }
+
+  const preludeTs = resolve(ROOT, 'src/js/pure-fp/prelude.ts');
+  const parsed = verifyTsPureFp(absFiles, policy, preludeTs, root);
+  const violations = (parsed.violations ?? []).map((v) => ({
+    file: v.file && existsSync(v.file) ? normalizeFilePath(v.file, root) : (v.file ?? normalizedFiles[0]),
+    line: v.line ?? 1,
+    col: v.col ?? 1,
+    rule: v.rule,
+    message: v.message,
+  }));
+  violations.sort((a, b) =>
+    a.file.localeCompare(b.file) ||
+    a.line - b.line ||
+    a.col - b.col ||
+    a.rule.localeCompare(b.rule) ||
+    a.message.localeCompare(b.message)
+  );
+  return {
+    passed: violations.length === 0,
+    profile: profileName,
+    files: normalizedFiles,
+    violations,
+  };
+}
+
+function gateRustPureFp(fileList, profileName, policy, root) {
+  const absFiles = [];
+  const normalizedFiles = [];
+  for (const f of fileList) {
+    const abs = resolve(f);
+    if (!existsSync(abs)) throw new Error(`file not found: ${f}`);
+    if (extname(abs).toLowerCase() !== '.rs') {
+      throw new Error(`pure-fp-rs gate only supports .rs files, got: ${f}`);
+    }
+    absFiles.push(abs);
+    normalizedFiles.push(normalizeFilePath(abs, root));
+  }
+
+  const bin = ensureRustBin();
+  const preludeRs = resolve(ROOT, 'src/rust/pure_fp/prelude.rs');
+  const tmpDir = mkdtempSync(join(tmpdir(), 'lambda-ray-purefp-rs-'));
+  try {
+    const policyFile = join(tmpDir, 'policy.json');
+    writeFileSync(policyFile, JSON.stringify(policy), 'utf8');
+    const out = runSubprocess(bin, ['--pure-fp', '--prelude', preludeRs, '--policy', policyFile, ...absFiles]);
+    const parsed = JSON.parse(out);
+    const violations = (parsed.violations ?? []).map((v) => ({
+      file: v.file && existsSync(v.file) ? normalizeFilePath(v.file, root) : (v.file ?? normalizedFiles[0]),
+      line: v.line ?? 1,
+      col: v.col ?? 1,
+      rule: v.rule,
+      message: v.message,
+    }));
+    violations.sort((a, b) =>
+      a.file.localeCompare(b.file) ||
+      a.line - b.line ||
+      a.col - b.col ||
+      a.rule.localeCompare(b.rule) ||
+      a.message.localeCompare(b.message)
+    );
+    return {
+      passed: violations.length === 0,
+      profile: profileName,
+      files: normalizedFiles,
+      rustcChecked: Boolean(parsed.rustcChecked),
+      violations,
+    };
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+function gateCppPureFp(fileList, profileName, policy, root) {
+  const absFiles = [];
+  const normalizedFiles = [];
+  const cppExts = new Set(['.cpp', '.cc', '.cxx', '.hpp', '.hh', '.h', '.hxx']);
+  for (const f of fileList) {
+    const abs = resolve(f);
+    if (!existsSync(abs)) throw new Error(`file not found: ${f}`);
+    if (!cppExts.has(extname(abs).toLowerCase())) {
+      throw new Error(`pure-fp-cpp gate only supports C++ files, got: ${f}`);
+    }
+    absFiles.push(abs);
+    normalizedFiles.push(normalizeFilePath(abs, root));
+  }
+
+  const preludeHpp = resolve(ROOT, 'src/cpp/pure_fp/pure_fp.hpp');
+  const tmpDir = mkdtempSync(join(tmpdir(), 'lambda-ray-purefp-cpp-'));
+  try {
+    const policyFile = join(tmpDir, 'policy.json');
+    writeFileSync(policyFile, JSON.stringify(policy), 'utf8');
+    const out = runSubprocess('python', [resolve(ROOT, 'src/cpp/pure_fp.py'), '--pure-fp', '--prelude', preludeHpp, '--policy', policyFile, ...absFiles]);
+    const parsed = JSON.parse(out);
+    const violations = (parsed.violations ?? []).map((v) => ({
+      file: v.file && existsSync(v.file) ? normalizeFilePath(v.file, root) : (v.file ?? normalizedFiles[0]),
+      line: v.line ?? 1,
+      col: v.col ?? 1,
+      rule: v.rule,
+      message: v.message,
+    }));
+    violations.sort((a, b) =>
+      a.file.localeCompare(b.file) ||
+      a.line - b.line ||
+      a.col - b.col ||
+      a.rule.localeCompare(b.rule) ||
+      a.message.localeCompare(b.message)
+    );
+    return {
+      passed: violations.length === 0,
+      profile: profileName,
+      files: normalizedFiles,
+      clangChecked: Boolean(parsed.clangChecked),
+      violations,
+    };
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+function gateCsharpPureFp(fileList, profileName, policy, root) {
+  const absFiles = [];
+  const normalizedFiles = [];
+  for (const f of fileList) {
+    const abs = resolve(f);
+    if (!existsSync(abs)) throw new Error(`file not found: ${f}`);
+    if (extname(abs).toLowerCase() !== '.cs') {
+      throw new Error(`pure-fp-cs gate only supports .cs files, got: ${f}`);
+    }
+    absFiles.push(abs);
+    normalizedFiles.push(normalizeFilePath(abs, root));
+  }
+
+  const { dll, env, preludeCs } = ensureCsharpDll();
+  const tmpDir = mkdtempSync(join(tmpdir(), 'lambda-ray-purefp-'));
+  try {
+    const policyFile = join(tmpDir, 'policy.json');
+    writeFileSync(policyFile, JSON.stringify(policy), 'utf8');
+    const cliArgs = [dll, '--pure-fp', '--prelude', preludeCs, '--policy', policyFile, ...absFiles];
+    const out = runSubprocess('dotnet', cliArgs, env);
+    const parsed = JSON.parse(out);
+    const violations = (parsed.violations ?? []).map((v) => ({
+      file: v.file && existsSync(v.file) ? normalizeFilePath(v.file, root) : (v.file ?? normalizedFiles[0]),
+      line: v.line ?? 1,
+      col: v.col ?? 1,
+      rule: v.rule,
+      message: v.message,
+    }));
+    violations.sort((a, b) =>
+      a.file.localeCompare(b.file) ||
+      a.line - b.line ||
+      a.col - b.col ||
+      a.rule.localeCompare(b.rule) ||
+      a.message.localeCompare(b.message)
+    );
+    return {
+      passed: violations.length === 0,
+      profile: profileName,
+      files: normalizedFiles,
+      ilAudited: Boolean(parsed.ilAudited),
+      violations,
+    };
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
 }
 
 function parseCliArgs(args) {
@@ -227,7 +437,11 @@ if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(fileURLToPath
       console.log(`usage: lambda-ray --gate <profile|policy.json> [--json] <files...>
 profiles:
   strict-sim            denylist + metrics + comments + forbidden imports
-  strict-sim-allowlist  strict-sim + 4-language AST syntaxKinds & allowedExternalCalls allowlist`);
+  strict-sim-allowlist  strict-sim + 4-language AST syntaxKinds & allowedExternalCalls allowlist
+  pure-fp-cs            closed C# functional subset (purity, deep immutability, expressions, ADTs + IL audit)
+  pure-fp-ts            closed TypeScript/JavaScript functional subset (purity, deep immutability, expressions, ADTs)
+  pure-fp-rs            closed Rust functional subset (purity, deep immutability, expressions, ADTs + rustc audit)
+  pure-fp-cpp           closed C++ functional subset (purity, deep immutability, expressions, ADTs + libclang audit)`);
     } else {
       console.log(`usage: lambda-ray <file> [--json]
 languages:

@@ -26,9 +26,13 @@ lambda-ray --gate <profile|policy.json> [--json] <files...>
 
 Custom `policy.json` may set `"extends"` and override booleans (`noComments`, `noLoops`, ...), ceilings (`maxFunctionLines`, `maxBranches`, `maxNesting`, `maxFunctionsPerFile`), or arrays (`extraForbiddenImports`, `extraAllowedCalls`, `purePaths`, `pureNamespaces`, `pureModules`).
 
+## Architecture status
+
+`lambda-ray` is an experimental internal engineering gate, not a finished unified compiler product. The TypeScript, C++, C#, and Rust observers emit similarly shaped JSON facts, but they are four independent monolithic frontends rather than one typed shared IR with compiler-style nanopasses. `strict-sim` additionally uses regex/name tables for some impurity decisions, so its output is deterministic evidence for review rather than a proof of purity or a cross-language correctness guarantee.
+
 ## Build & Host Requirements
 
-Requires Node.js `>=18`, .NET SDK (`LambdaRay.Observe`, Roslyn), Rust/Cargo, and Python 3 (`pip install -r src/cpp/requirements.txt` for `tree-sitter-cpp` and `libclang==18.1.1`).
+Requires Node.js `>=18`, .NET 10 SDK (`LambdaRay.Observe`, Roslyn), Rust/Cargo `>=1.85`, and Python 3 (`pip install -r src/cpp/requirements.txt` for `tree-sitter-cpp` and `libclang==18.1.1`).
 
 ```sh
 npm install

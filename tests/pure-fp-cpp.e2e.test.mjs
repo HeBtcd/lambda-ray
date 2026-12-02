@@ -50,11 +50,16 @@ function findCppCompiler() {
     if (!res.error && res.status === 0) return { kind: 'gcc', cmd };
   }
   if (process.platform === 'win32') {
-    const root = 'C:/Program Files/Microsoft Visual Studio';
-    if (existsSync(root)) {
-      for (const version of readdirSync(root)) {
-        for (const edition of readdirSync(join(root, version))) {
-          const vcvars = join(root, version, edition, 'VC/Auxiliary/Build/vcvars64.bat');
+    const programFiles = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
+    for (const base of programFiles) {
+      const root = join(base, 'Microsoft Visual Studio');
+      if (!existsSync(root)) continue;
+      for (const version of readdirSync(root, { withFileTypes: true })) {
+        if (!version.isDirectory()) continue;
+        const versionDir = join(root, version.name);
+        for (const edition of readdirSync(versionDir, { withFileTypes: true })) {
+          if (!edition.isDirectory()) continue;
+          const vcvars = join(versionDir, edition.name, 'VC/Auxiliary/Build/vcvars64.bat');
           if (existsSync(vcvars)) return { kind: 'msvc', vcvars };
         }
       }

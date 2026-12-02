@@ -1,0 +1,3 @@
+tree_sitter
+tree_sitter_cpp
+libclang==18.1.1

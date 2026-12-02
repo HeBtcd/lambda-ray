@@ -293,7 +293,7 @@ public class Outer {
       assert.equal(propGet.reads[0].name, '_x');
 
       const propSet = getFn(data, 'Outer.Inner.Prop.set');
-      assert.deepEqual(propSet.reads, []); // implicit `value` is a param and excluded from reads
+      assert.deepEqual(propSet.reads, []);
       assert.deepEqual(propSet.writes, [
         { target: '_x', root: '_x', scope: 'member', path: [], ...locOf(source, '_x = value;') },
       ]);
@@ -491,8 +491,8 @@ class Trailing {
       assert.equal(mod.line, 1);
       assert.equal(mod.col, 1);
       assert.deepEqual(mod.params, []);
-      assert.deepEqual(mod.reads, []); // local `seed` and top-level param `args` are omitted
-      assert.deepEqual(mod.writes, []); // simple/compound writes to local `seed` are omitted
+      assert.deepEqual(mod.reads, []);
+      assert.deepEqual(mod.writes, []);
       assert.deepEqual(
         mod.calls.map((c) => [c.expr, c.kind, c.target ?? null]),
         [
@@ -670,9 +670,6 @@ class Worker : BaseBox {
         ],
       );
 
-      // Compound reads: _member (+=, ++, --), this._member (-=, ++), base._baseVal (+=), _sVal (+=),
-      // initializer RHS (_member, _sVal), plus ref/out argument expressions (_member, this._member, this._holder).
-      // Notice initializer LHS `Value =` is NOT in writes, and local/param compound writes do NOT emit reads.
       assert.deepEqual(
         fn.reads.map((r) => [r.name, r.scope]),
         [
@@ -691,7 +688,6 @@ class Worker : BaseBox {
         ],
       );
 
-      // Verify exact line/col on ref/out write points to the argument syntax node
       const refWrite = fn.writes.find((w) => w.path.includes('(ref)') && w.target === '_member');
       assert.deepEqual({ line: refWrite.line, col: refWrite.col }, locOf(source, 'ref _member'));
       const outDeclWrite = fn.writes.find((w) => w.target === 'var freshOut');
@@ -829,7 +825,6 @@ class Caller : LocalBase {
           col: subFn.writes[0].col,
         },
       ]);
-      // Receiver subscript `_arr[i].ToString()` does not emit an extra ReadFact for `_arr`
       assert.deepEqual(
         subFn.reads.map((r) => r.name),
         ['_arr', 'this._arr', '_matrix'],

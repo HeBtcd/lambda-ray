@@ -147,20 +147,16 @@ describe('Path normalization and supported JS/TS extensions', () => {
     const outside = writeSource(dir, 'outside.ts', 'export function out() {}\n');
     const innerCwd = join(dir, 'a');
 
-    // Relative path from dir
     const d1 = runJson('a/b/mod.ts', { cwd: dir });
     assert.equal(d1.file, 'a/b/mod.ts');
 
-    // Absolute path that lies inside dir
     const d2 = runJson(nested, { cwd: dir });
     assert.equal(d2.file, 'a/b/mod.ts');
 
-    // File outside cwd (relative would start with '..') -> absolute with '/'
     const d3 = runJson(outside, { cwd: innerCwd });
     assert.equal(d3.file, outside.split('\\').join('/'));
     assert.ok(!d3.file.includes('\\'));
 
-    // File inside repo root using existing repo files
     for (const repoRel of ['src/js/ray.js', 'src/js/observe.js']) {
       const repoRes = runJson(repoRel, { cwd: REPO_ROOT });
       assert.equal(repoRes.file, repoRel);
@@ -309,7 +305,6 @@ describe('Functions, classes, closures, and modules', () => {
 
     const declFn = findFn(data, 'declFn');
     assert.deepEqual(declFn.params, ['a', 'b', 'rest']);
-    // Default parameter initializer reads module variable outerVal
     assert.deepEqual(
       declFn.reads.map((r) => [r.name, r.scope, r.decl]),
       [['outerVal', 'module', 'mutable']],
@@ -319,7 +314,6 @@ describe('Functions, classes, closures, and modules', () => {
     assert.deepEqual(arrowVar.params, ['{ x, y }']);
 
     const anonCallback = findFn(data, 'declFn/<fn>@16:11');
-    // Outer params (a, b, rest) and outer local (obj) become 'closure' inside nested arrow
     assert.deepEqual(
       anonCallback.reads.map((r) => [r.name, r.scope, r.decl]),
       [
@@ -487,7 +481,6 @@ describe('Functions, classes, closures, and modules', () => {
       inner.writes.map((w) => [w.target, w.scope]),
       [['captured', 'closure']],
     );
-    // capConst is shadowed locally inside inner; modVar inside inner refers to outer's local modVar (closure)
     assert.deepEqual(
       inner.reads.map((r) => [r.name, r.scope, r.decl]),
       [
@@ -531,7 +524,6 @@ describe('Functions, classes, closures, and modules', () => {
     );
 
     const data = runJson(entry, { cwd: dir });
-    // Only imports in app.ts; pure import declarations do not produce <module>
     assert.equal(data.functions.length, 1);
     const runFn = findFn(data, 'run');
 
@@ -739,7 +731,6 @@ describe('Calls, chains, subscripts, loops, throws/catches, and suspends', () =>
       ],
     );
 
-    // Note: items[0].toUpperCase() skips reading items; modArr[modIdx] as argument records both modArr and modIdx
     assert.deepEqual(
       runner.reads.map((r) => [r.name, r.scope, r.line]),
       [
@@ -901,8 +892,6 @@ describe('Type-only constructs, top-level <module>, and determinism', () => {
     assert.equal(mod.line, 1);
     assert.equal(mod.col, 1);
     assert.deepEqual(mod.params, []);
-    // Top-level reads/writes of top-level variables (topState, used, elem) are scoped 'local' to <module> and omitted;
-    // imports, property writes, subscripts, loops, throws, catches, calls, and suspends are recorded
     assert.deepEqual(
       mod.reads.map((r) => [r.name, r.scope, r.from ?? null]),
       [['impVal', 'import', './dep.ts']],

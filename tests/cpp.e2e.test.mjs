@@ -567,7 +567,6 @@ describe('lambda-ray C++ storage durations, globals, externals, and lambdas', ()
       { name: 'loc', scope: 'closure', decl: 'mutable', line: 12, col: 38 },
       { name: 'k', scope: 'closure', decl: 'param', line: 12, col: 55 },
     ]);
-    // Outer lambda variable captured in a nested lambda resolves as dynamic call
     assert.deepEqual(deep.calls, [
       { expr: 'helper_lam', kind: 'dynamic', target: null, resolved: false, line: 12, col: 44 },
     ]);

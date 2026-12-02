@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -26,64 +26,22 @@ function runSubprocess(cmd, args, env = process.env) {
   return r.stdout;
 }
 
-function newestCsMtime(dir) {
-  let maxMtime = 0;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'bin' || entry.name === 'obj') continue;
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) {
-      maxMtime = Math.max(maxMtime, newestCsMtime(full));
-    } else if (entry.isFile() && (entry.name.endsWith('.cs') || entry.name.endsWith('.csproj'))) {
-      maxMtime = Math.max(maxMtime, statSync(full).mtimeMs);
-    }
-  }
-  return maxMtime;
-}
-
-function ensureCsharpDll() {
+function resolveCsharpDll() {
   const projDir = resolve(ROOT, 'src/csharp/LambdaRay.Observe');
-  const csproj = resolve(projDir, 'LambdaRay.Observe.csproj');
   const preludeCs = resolve(ROOT, 'src/csharp/PureFp/PureFp.cs');
   const releaseDll = resolve(projDir, 'bin/Release/net10.0/LambdaRay.Observe.dll');
   const env = { ...process.env, NUGET_PACKAGES: resolve(ROOT, 'src/.cache/nuget') };
-
-  let srcMtime = newestCsMtime(projDir);
-  if (existsSync(preludeCs)) {
-    srcMtime = Math.max(srcMtime, statSync(preludeCs).mtimeMs);
-  }
-  const stale = !existsSync(releaseDll) || statSync(releaseDll).mtimeMs < srcMtime;
-
-  if (stale) {
-    runSubprocess('dotnet', ['build', csproj, '-c', 'Release', '--nologo', '-v', 'q'], env);
+  if (!existsSync(releaseDll)) {
+    throw new Error(`missing compiled C# analyzer (${releaseDll}); run 'npm run build'`);
   }
   return { dll: releaseDll, env, preludeCs };
 }
 
-function newestRsMtime(dir) {
-  let maxMtime = 0;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) {
-      maxMtime = Math.max(maxMtime, newestRsMtime(full));
-    } else if (entry.isFile() && entry.name.endsWith('.rs')) {
-      maxMtime = Math.max(maxMtime, statSync(full).mtimeMs);
-    }
-  }
-  return maxMtime;
-}
-
-function ensureRustBin() {
-  const rustDir = resolve(ROOT, 'src/rust');
-  const cargoToml = resolve(rustDir, 'Cargo.toml');
-  const srcDir = resolve(rustDir, 'src');
+function resolveRustBin() {
   const binName = process.platform === 'win32' ? 'lambda-ray-observe.exe' : 'lambda-ray-observe';
-  const releaseBin = resolve(rustDir, 'target/release', binName);
-
-  const srcMtime = Math.max(statSync(cargoToml).mtimeMs, newestRsMtime(srcDir));
-  const stale = !existsSync(releaseBin) || statSync(releaseBin).mtimeMs < srcMtime;
-
-  if (stale) {
-    runSubprocess('cargo', ['build', '--release', '--manifest-path', cargoToml, '--quiet']);
+  const releaseBin = resolve(ROOT, 'src/rust/target/release', binName);
+  if (!existsSync(releaseBin)) {
+    throw new Error(`missing compiled Rust analyzer (${releaseBin}); run 'npm run build'`);
   }
   return releaseBin;
 }
@@ -108,11 +66,11 @@ export function ray(file, root = process.cwd()) {
     const out = runSubprocess('python', [resolve(ROOT, 'src/cpp/observe.py'), abs]);
     result = JSON.parse(out);
   } else if (language === 'csharp') {
-    const { dll, env } = ensureCsharpDll();
+    const { dll, env } = resolveCsharpDll();
     const out = runSubprocess('dotnet', [dll, abs], env);
     result = JSON.parse(out);
   } else if (language === 'rust') {
-    const bin = ensureRustBin();
+    const bin = resolveRustBin();
     const out = runSubprocess(bin, [abs]);
     result = JSON.parse(out);
   }
@@ -268,7 +226,7 @@ function gateRustPureFp(fileList, profileName, policy, root) {
     normalizedFiles.push(normalizeFilePath(abs, root));
   }
 
-  const bin = ensureRustBin();
+  const bin = resolveRustBin();
   const preludeRs = resolve(ROOT, 'src/rust/pure_fp/prelude.rs');
   const tmpDir = mkdtempSync(join(tmpdir(), 'lambda-ray-purefp-rs-'));
   try {
@@ -362,7 +320,7 @@ function gateCsharpPureFp(fileList, profileName, policy, root) {
     normalizedFiles.push(normalizeFilePath(abs, root));
   }
 
-  const { dll, env, preludeCs } = ensureCsharpDll();
+  const { dll, env, preludeCs } = resolveCsharpDll();
   const tmpDir = mkdtempSync(join(tmpdir(), 'lambda-ray-purefp-'));
   try {
     const policyFile = join(tmpDir, 'policy.json');

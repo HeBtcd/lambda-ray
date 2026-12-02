@@ -1,8 +1,5 @@
 #pragma once
 
-// Trusted runtime foundation for the lambda-ray pure-fp-cpp gate.
-// This header is intentionally tiny and dependency-free so libclang can parse it
-// without depending on a host C++ standard-library configuration.
 namespace purefp {
 
 struct EmptyBoxError {};
@@ -252,4 +249,4 @@ inline Vector<int> pure_range(int first, int last) {
   return out;
 }
 
-}  // namespace purefp
+}

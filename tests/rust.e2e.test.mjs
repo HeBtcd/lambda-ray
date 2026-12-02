@@ -1103,7 +1103,6 @@ describe('lambda-ray Rust control flow, exclusions, and determinism', () => {
       { name: 'G_ITEMS', scope: 'module', decl: 'static', line: 9, col: 15 },
     ]);
 
-    // Panic/assert macros must not appear as calls
     assert.equal(
       fn.calls.some((c) => ['panic!', 'todo!', 'assert!', 'assert_eq!'].includes(c.expr)),
       false

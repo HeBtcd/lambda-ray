@@ -844,7 +844,8 @@ export function evaluateGate(data, policy) {
       if (policy.noImpureCalls && isImpure) {
         push(c.line, c.col, 'impure-call', `impure call '${c.expr}'${target && target !== expr ? ` (${target})` : ''} in '${fn.name}'`);
       }
-      if (policy.noDynamicCalls && (c.kind === 'dynamic' || (c.kind === 'opaque' && data.language === 'ts' && !isImpure))) {
+      const isDynamicOpaque = c.kind === 'opaque' && data.language === 'ts' && !isImpure;
+      if (policy.noDynamicCalls && (c.kind === 'dynamic' || isDynamicOpaque)) {
         push(c.line, c.col, 'no-dynamic-calls', `${c.kind} call '${c.expr}' in '${fn.name}'`);
       }
       if (extAllow && c.kind === 'external') {

@@ -930,11 +930,11 @@ class Probe {
       assert.equal(fn2.calls.find((c) => c.expr === 'Task.Delay').kind, 'opaque');
     });
 
-    test('with <ImplicitUsings>enable</ImplicitUsings> or <ImplicitUsings>True</ImplicitUsings> (including in ancestor dir), implicit namespaces resolve to external', () => {
+    test('with <ImplicitUsings>enable</ImplicitUsings> or <ImplicitUsings>True</ImplicitUsings> inside --root/cwd, implicit namespaces resolve to external without leaking above --root', () => {
       const enabledDir = makeCaseDir('implicit-enable');
       writeCs(enabledDir, 'App.csproj', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>');
       const { path: f1 } = writeCs(enabledDir, 'deep/nested/Probe.cs', sampleCs);
-      const d1 = runJson(f1);
+      const d1 = runJson(f1, { cwd: enabledDir });
       const fn1 = getFn(d1, 'Probe.Run');
       assert.deepEqual(
         fn1.calls.map((c) => [c.expr, c.kind, c.target, c.resolved]),
@@ -947,10 +947,15 @@ class Probe {
         ],
       );
 
+      const bounded = runJson(f1, { cwd: join(enabledDir, 'deep') });
+      const fnBounded = getFn(bounded, 'Probe.Run');
+      assert.equal(fnBounded.calls.find((c) => c.expr === 'Console.WriteLine').kind, 'opaque');
+      assert.equal(fnBounded.calls.find((c) => c.expr === 'Task.Delay').kind, 'opaque');
+
       const trueDir = makeCaseDir('implicit-true');
       writeCs(trueDir, 'App.csproj', '<Project><PropertyGroup><ImplicitUsings>True</ImplicitUsings></PropertyGroup></Project>');
       const { path: f2 } = writeCs(trueDir, 'Probe.cs', sampleCs);
-      const d2 = runJson(f2);
+      const d2 = runJson(f2, { cwd: trueDir });
       const fn2 = getFn(d2, 'Probe.Run');
       assert.equal(fn2.calls.find((c) => c.expr === 'Console.WriteLine').kind, 'external');
       assert.equal(fn2.calls.find((c) => c.expr === 'Task.Delay').kind, 'external');

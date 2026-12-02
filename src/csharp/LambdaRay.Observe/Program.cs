@@ -10,13 +10,28 @@ if (args.Length > 0 && args[0] == "--pure-fp")
     return LambdaRay.Observe.PureFpVerifier.RunCli(args[1..]);
 }
 
-var fileArg = Path.GetFullPath(args[0]);
+string? targetPath = null;
+string? rootPath = null;
+for (var i = 0; i < args.Length; i++)
+{
+    if (args[i] == "--root" && i + 1 < args.Length)
+    {
+        rootPath = Path.GetFullPath(args[++i]);
+    }
+    else if (targetPath == null)
+    {
+        targetPath = args[i];
+    }
+}
+if (targetPath == null) return 2;
+
+var fileArg = Path.GetFullPath(targetPath);
 var fileStr = fileArg.Replace('\\', '/');
 var sourceText = await File.ReadAllTextAsync(fileArg);
 var tree = CSharpSyntaxTree.ParseText(sourceText, new CSharpParseOptions(LanguageVersion.Latest), path: fileArg);
 
 var trees = new List<SyntaxTree> { tree };
-if (HasImplicitUsings(Path.GetDirectoryName(fileArg)))
+if (HasImplicitUsings(Path.GetDirectoryName(fileArg), rootPath))
 {
     const string implicitUsings = """
         global using System;
@@ -48,9 +63,44 @@ var model = comp.GetSemanticModel(tree);
 var root = tree.GetRoot();
 var sameSym = SymbolEqualityComparer.Default;
 
-static bool HasImplicitUsings(string? startDir)
+static bool IsWithinDir(string candidate, string root)
+{
+    var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    var normRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+    var normCand = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate));
+    if (string.Equals(normCand, normRoot, cmp)) return true;
+    var prefix = normRoot + Path.DirectorySeparatorChar;
+    return normCand.StartsWith(prefix, cmp);
+}
+
+static string? FindGitRoot(string? startDir)
 {
     for (var dir = startDir; !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+    {
+        if (Directory.Exists(Path.Combine(dir, ".git")) || File.Exists(Path.Combine(dir, ".git")))
+        {
+            return Path.GetFullPath(dir);
+        }
+    }
+    return null;
+}
+
+static bool HasImplicitUsings(string? startDir, string? rootDir)
+{
+    if (string.IsNullOrEmpty(startDir)) return false;
+    var fullStart = Path.GetFullPath(startDir);
+    var gitRoot = FindGitRoot(fullStart);
+    string boundary;
+    if (!string.IsNullOrEmpty(rootDir) && IsWithinDir(fullStart, rootDir))
+    {
+        var fullRoot = Path.GetFullPath(rootDir);
+        boundary = gitRoot != null && IsWithinDir(gitRoot, fullRoot) ? gitRoot : fullRoot;
+    }
+    else
+    {
+        boundary = gitRoot ?? fullStart;
+    }
+    for (var dir = fullStart; !string.IsNullOrEmpty(dir) && IsWithinDir(dir, boundary); dir = Path.GetDirectoryName(dir))
     {
         foreach (var csproj in Directory.EnumerateFiles(dir, "*.csproj"))
         {
@@ -60,6 +110,13 @@ static bool HasImplicitUsings(string? startDir)
             {
                 return true;
             }
+        }
+        if (string.Equals(
+            Path.TrimEndingDirectorySeparator(dir),
+            Path.TrimEndingDirectorySeparator(boundary),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            break;
         }
     }
     return false;

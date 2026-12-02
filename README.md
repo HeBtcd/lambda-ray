@@ -17,7 +17,7 @@ lambda-ray --gate <profile|policy.json> [--json] <files...>
 
 | Profile | Languages | Enforcement |
 |---|---|---|
-| `strict-sim` | TS/JS, C#, C++, Rust | Forbids OOP classes, inheritance, polymorphism, reflection, `unsafe`, `eval`, dynamic blackboards, global/module/closure writes, suspends, impure calls, comments, and complexity bloat |
+| `strict-sim` | TS/JS, C#, C++, Rust | Forbids OOP classes, inheritance, polymorphism, reflection, `unsafe`, `eval`, dynamic blackboards, global/module/closure writes, suspends, impure calls, comments, and complexity bloat (`noDynamicCalls` rejects `dynamic` everywhere and `opaque` calls in type-checked `ts`, while syntactic `cpp`/`rust`/single-file `csharp` emit `opaque` for unresolved method calls) |
 | `strict-sim-allowlist` | TS/JS, C#, C++, Rust | Adds per-language AST `syntaxKinds` and `allowedExternalCalls` allowlists |
 | `pure-fp-cs` | C# (`[PureDomain]` / `pureNamespaces`) | Roslyn `SemanticModel`/`IOperation` + IL audit (`PureFp.cs` prelude) |
 | `pure-fp-ts` | TS/JS (`@pureDomain` / `purePaths`) | TypeScript `TypeChecker` purity, deep immutability, exhaustive union checks (`prelude.ts`) |

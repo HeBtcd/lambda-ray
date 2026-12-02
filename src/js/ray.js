@@ -67,7 +67,7 @@ export function ray(file, root = process.cwd()) {
     result = JSON.parse(out);
   } else if (language === 'csharp') {
     const { dll, env } = resolveCsharpDll();
-    const out = runSubprocess('dotnet', [dll, abs], env);
+    const out = runSubprocess('dotnet', [dll, abs, '--root', resolve(root)], env);
     result = JSON.parse(out);
   } else if (language === 'rust') {
     const bin = resolveRustBin();

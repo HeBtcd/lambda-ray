@@ -14,6 +14,7 @@
     "skills/"
   ],
   "repository": "github:HeBtcd/lambda-ray",
+  "license": "MIT",
   "engines": {
     "node": ">=18"
   },

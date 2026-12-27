@@ -2,29 +2,29 @@
 
 [English](README.md) / [简体中文](README.zh-CN.md)
 
-Zero-execution static analyzer and policy gate ([`ray.js`](src/js/ray.js)) for TypeScript, JavaScript, C#, Rust, and C++ that reports nonlocal reads, writes, and calls by file, line, and column.
+Static side-effect analyzer and policy gate ([`ray.js`](src/js/ray.js)) for TypeScript, JavaScript, C# (Roslyn/IL), Rust (`syn`/`rustc`), and C++20 (libclang).
 
-* Emits JSON fact graphs (`lambda-ray <file> --json`) without running target code; exits `0` on pass, `1` on gate violation, `2` on invalid input or missing analyzer
-* Enforces `strict-sim` and `strict-sim-allowlist` gates ([`gate.js`](src/js/gate.js)) against mutable module/static state, side-effect calls, banned imports, and nesting limits, with custom `policy.json` overrides
-* Verifies narrower `pure-fp-*` subsets across TS ([`pure-fp-ts.js`](src/js/pure-fp-ts.js)), C# Roslyn/IL ([`PureFpVerifier.cs`](src/csharp/LambdaRay.Observe/PureFpVerifier.cs)), Rust `syn`/`rustc` ([`pure_fp.rs`](src/rust/src/pure_fp.rs)), and C++20 libclang ([`pure_fp.py`](src/cpp/pure_fp.py))
-* Ships a companion review skill at [`skills/lambda-ray/SKILL.md`](skills/lambda-ray/SKILL.md)
+* Outputs JSON fact graphs (`lambda-ray <file> --json`) with file/line/column locations; exit codes `0` (pass), `1` (policy violation), `2` (invalid input / missing analyzer)
+* `strict-sim` and `strict-sim-allowlist` ([`gate.js`](src/js/gate.js)): checks module/static writes, side-effect calls, banned imports, nesting depth, and `policy.json` overrides
+* `pure-fp-*` verifiers: TS ([`pure-fp-ts.js`](src/js/pure-fp-ts.js)), C# Roslyn/IL ([`PureFpVerifier.cs`](src/csharp/LambdaRay.Observe/PureFpVerifier.cs)), Rust `syn`/`rustc` ([`pure_fp.rs`](src/rust/src/pure_fp.rs)), C++20 libclang ([`pure_fp.py`](src/cpp/pure_fp.py))
+* Companion skill: [`skills/lambda-ray/SKILL.md`](skills/lambda-ray/SKILL.md)
 
 ## Getting Started
 
-Node.js 18+ runs JS/TS checks out of the box; full native build/tests also need .NET 10 SDK, Rust 1.85+, and Python 3 with [`requirements.txt`](src/cpp/requirements.txt):
+Node.js 18+ (JS/TS); native analyzers require .NET 10 SDK, Rust 1.85+, Python 3 + [`requirements.txt`](src/cpp/requirements.txt):
 
 ```sh
 npm ci
-python -m pip install -r src/cpp/requirements.txt   # needed for C++ only
+python -m pip install -r src/cpp/requirements.txt   # C++ only
 npm run build && npm test
 ```
 
-Inspect a file or run a gate (JS/TS only needs `npm ci`):
-
 ```sh
-printf 'let n = 0;\nexport function inc() { n += 1; }\n' > step.ts
+printf 'let n = 0;
+export function inc() { n += 1; }
+' > step.ts
 node src/js/ray.js step.ts --json
 node src/js/ray.js --gate strict-sim step.ts
 ```
 
-JS/TS tests: `node --test tests/ts-cli.e2e.test.mjs tests/pure-fp-ts.e2e.test.mjs`. Policy fixtures: [`tests/gate.e2e.test.mjs`](tests/gate.e2e.test.mjs). [MIT](LICENSE).
+`node --test tests/ts-cli.e2e.test.mjs tests/pure-fp-ts.e2e.test.mjs` · [`tests/gate.e2e.test.mjs`](tests/gate.e2e.test.mjs) · [MIT](LICENSE)
